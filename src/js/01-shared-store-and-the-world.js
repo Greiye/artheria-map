@@ -13,6 +13,21 @@
   }
   if (!D && !db) { try { const s = localStorage.getItem('artheria-world'); if (s) { D = JSON.parse(s); worldFrom = 'imported map (this browser)'; } } catch (e) {} }
   if (!D || D.v !== 2) { D = await World.builtIn(); worldFrom = 'built-in map'; }
+  // planet size: Azgaar's map coordinates imply one planet; k scales its radius, so the same map covers fewer degrees of a bigger world
+  const EARTH_CIRC = 24901, BASE_GEO = { ...D.geo };
+  const baseCirc = 360 * D.H * D.mi / Math.max(1e-6, BASE_GEO.latN - BASE_GEO.latS);
+  let planetK = 1;
+  try {
+    let pv = null;
+    if (db) { const ps = await within(db.doc('world/planet').get(), 3000); if (ps && ps.exists) pv = ps.data(); }
+    else { const s = localStorage.getItem('artheria-planet'); if (s) pv = JSON.parse(s); }
+    if (pv && Number.isFinite(pv.k)) planetK = Math.min(8, Math.max(0.5, pv.k));
+  } catch (e) {}
+  if (planetK !== 1) {
+    const lc = (BASE_GEO.latN + BASE_GEO.latS) / 2, hl = (BASE_GEO.latN - BASE_GEO.latS) / 2 / planetK, oc = (BASE_GEO.lonW + BASE_GEO.lonE) / 2, hw = (BASE_GEO.lonE - BASE_GEO.lonW) / 2 / planetK;
+    const lcc = Math.min(89 - hl, Math.max(-89 + hl, lc));
+    D.geo = { lonW: oc - hw, lonE: oc + hw, latN: lcc + hl, latS: lcc - hl };
+  }
   const T = World.build(D);
   const MAPW = T.MAPW, MAPH = T.MAPH;
 

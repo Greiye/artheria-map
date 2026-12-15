@@ -60,7 +60,7 @@
   });
   $('#b-in').addEventListener('click', () => zoomBy(1 / 1.6)); $('#b-out').addEventListener('click', () => zoomBy(1.6));
   $('#b-flat').addEventListener('click', () => { northUp(); const c = T.lonlat(MAPW / 2, MAPH / 2); view.lonT = c[0]; view.latT = c[1]; view.dT = dFit; dirty = true; });
-  $('#b-globe').addEventListener('click', () => { const c = T.lonlat(MAPW / 2, MAPH / 2); view.lonT = c[0]; view.latT = c[1]; view.dT = dFit * 3.6; dirty = true; });
+  $('#b-globe').addEventListener('click', () => { const c = T.lonlat(MAPW / 2, MAPH / 2); view.lonT = c[0]; view.latT = c[1]; view.dT = Math.max(dFit * 3.6, R * 3.0); dirty = true; });
   // ---- rotation: heading buttons, compass, slider and a slow spin
   const headingEl = $('#heading'), spinBtn = $('#b-spin');
   const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

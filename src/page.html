@@ -252,6 +252,9 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <div class="row"><span class="eyebrow">World &middot; aka Eteria</span><button class="pill" id="import" type="button" title="Load a newer Azgaar full JSON export">Import Azgaar map</button></div>
       <input id="wtitle" value="Artheria" maxlength="40" spellcheck="false" aria-label="World name">
       <p class="small" id="meta"></p>
+      <label class="slider" style="margin-top:8px">Planet <input type="range" id="planet" min="0.5" max="8" step="0.25" value="1"><output id="planet-o"></output></label>
+      <p class="note" id="planet-n"></p>
+      <div class="row" style="justify-content:flex-start;gap:6px"><button class="pill on" id="planet-apply" type="button" hidden>Apply planet size</button><button class="pill" id="planet-reset" type="button" hidden>Azgaar size</button></div>
       <p class="small">Click a town for its details and its town map.</p>
       <div class="nums">
         <div><span class="eyebrow">One hex</span><output id="s-hex"></output></div>

@@ -9,7 +9,7 @@
     const wu = R * (box.y - box.x), hu = R * (box.z - box.w), tn = Math.tan(FOV / 2);
     return Math.max(hu / 2 / tn, wu / 2 / tn / (vw / vh)) * 1.06;
   }
-  const dMin = () => dFit / 60, dMax = () => dFit * 4.2;
+  const dMin = () => dFit / 60, dMax = () => Math.max(dFit * 4.2, R * 3.4);   // a bigger planet still zooms out to the whole globe
   const tOf = (d) => smooth(dFit * 1.12, dFit * 3.2, d);
   function resize() {
     vw = Math.max(1, stage.clientWidth); vh = Math.max(1, stage.clientHeight);

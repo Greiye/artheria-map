@@ -11,6 +11,23 @@
   const hData = new Uint8Array(T.W * T.H); for (let k = 0; k < hData.length; k++) hData[k] = clamp(Math.round(T.grid[k] * 2.55), 0, 255);
   const hTex = new THREE.DataTexture(hData, T.W, T.H, THREE.RedFormat, THREE.UnsignedByteType);
   hTex.magFilter = hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true;
+  // the known world: land and the seas near it; open ocean far from any coast fades into fog, along a ragged, noisy edge
+  const knownTex = (() => {
+    const W = T.W, H = T.H, g = T.grid, d = new Float32Array(W * H), INF = 1e9;
+    for (let k = 0; k < W * H; k++) d[k] = g[k] >= 20 ? 0 : INF;
+    const a = 1, b = Math.SQRT2;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; let v = d[k]; if (i > 0) v = Math.min(v, d[k - 1] + a); if (j > 0) { v = Math.min(v, d[k - W] + a); if (i > 0) v = Math.min(v, d[k - W - 1] + b); if (i < W - 1) v = Math.min(v, d[k - W + 1] + b); } d[k] = v; }
+    for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const k = j * W + i; let v = d[k]; if (i < W - 1) v = Math.min(v, d[k + 1] + a); if (j < H - 1) { v = Math.min(v, d[k + W] + a); if (i < W - 1) v = Math.min(v, d[k + W + 1] + b); if (i > 0) v = Math.min(v, d[k + W - 1] + b); } d[k] = v; }
+    const hs = (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+    const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), p = hs(ix, iy), q = hs(ix + 1, iy), r = hs(ix, iy + 1), s = hs(ix + 1, iy + 1); return p + (q - p) * sx + (r - p) * sy + (p - q - r + s) * sx * sy; };
+    const fbm = (x, y) => vn(x, y) * 0.55 + vn(x * 2.1, y * 2.1) * 0.28 + vn(x * 4.3, y * 4.3) * 0.17;
+    const out = new Uint8Array(W * H), R0 = 45, R1 = 170;            // map px of sea kept clear beyond the coast, then the fog bank
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const k = j * W + i, x = i * T.CELL, y = j * T.CELL, dist = d[k] * T.CELL + (fbm(x / 140, y / 140) - 0.5) * 210 + (vn(x / 38 + 9, y / 38) - 0.5) * 50;
+      const e = 1 - smooth(R0, R1, dist); out[k] = Math.round(clamp(e, 0, 1) * 255);
+    }
+    const tx = new THREE.DataTexture(out, W, H, THREE.RedFormat, THREE.UnsignedByteType); tx.magFilter = tx.minFilter = THREE.LinearFilter; tx.needsUpdate = true; return tx;
+  })();
 
   // the map picture: a whole-map base, plus a sharper window wherever you are zoomed in
   const BW = Math.min(4096, maxTex), BH = Math.round(BW * MAPH / MAPW);
@@ -53,7 +70,7 @@
     uBox: { value: box }, uView: { value: new THREE.Vector2() }, uT: { value: 0 }, uR: { value: R }, uDisp: { value: 18 },
     uH: { value: hTex }, uBase: { value: baseTex }, uDet: { value: detTex }, uDetRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uDetOn: { value: 0 },
     uMode: { value: 1 }, uGrid: { value: 0 }, uTerr: { value: 0 }, uHexR: { value: HR }, uMapPx: { value: new THREE.Vector2(MAPW, MAPH) },
-    uSun: { value: new THREE.Vector3(-0.5, 0.5, 0.7).normalize() }, uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uMicro: { value: 0 }, uTime: { value: 0 }, uWater: { value: 1 }, uClouds: { value: 1 }, uNight: { value: 0 }, uSunLL: { value: new THREE.Vector2() }, uLights: { value: lightTex }, uWx: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uWxOn: { value: 1 }, uHT: { value: hTex }, uTileOn: { value: 0 }, uBg: { value: new THREE.Color() }, uFade: { value: new THREE.Vector2(1, 1) },
+    uSun: { value: new THREE.Vector3(-0.5, 0.5, 0.7).normalize() }, uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uMicro: { value: 0 }, uTime: { value: 0 }, uWater: { value: 1 }, uClouds: { value: 1 }, uNight: { value: 0 }, uSunLL: { value: new THREE.Vector2() }, uLights: { value: lightTex }, uWx: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uWxOn: { value: 1 }, uHT: { value: hTex }, uTileOn: { value: 0 }, uBg: { value: new THREE.Color() }, uFade: { value: new THREE.Vector2(1, 1) }, uKnown: { value: knownTex },
     uElev: { value: Array.from({ length: 12 }, (_, i) => new THREE.Vector3(...elevRGB(i + 1).map((v) => v / 255))) }
   };
   const terrH = `
@@ -87,7 +104,7 @@
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: GLSL_COMMON + terrH + `
-      uniform sampler2D uBase, uDet, uLights; uniform vec4 uDetRect; uniform float uDetOn, uMode, uGrid, uHexR;
+      uniform sampler2D uBase, uDet, uLights, uKnown; uniform vec4 uDetRect; uniform float uDetOn, uMode, uGrid, uHexR;
       uniform vec2 uMapPx; uniform vec3 uSun; uniform vec3 uElev[12];
       varying vec2 vUv; varying vec3 vW; varying vec2 vLL; varying float vH;
       float hexEdge(vec2 p){
@@ -155,7 +172,8 @@
         if (uGrid > 0.5) { vec2 pp = vUv * uMapPx; float e = hexEdge(pp); float w = fwidth(pp.x) * 0.9; col = mix(col, col * 0.62, (1.0 - smoothstep(0.0, w + 0.25, e)) * 0.7); }
         // the edge of the known world dissolves into fog
         vec2 px = vUv * uMapPx; float ed = min(min(px.x, uMapPx.x - px.x), min(px.y, uMapPx.y - px.y));
-        float fogA = 1.0 - smoothstep(0.0, 90.0, ed + (fbm(vLL * vec2(40.0, 55.0)) - 0.5) * 120.0);
+        float kn = texture2D(uKnown, vUv).r + (fbm(vLL * vec2(260.0, 320.0)) - 0.5) * 0.35;
+        float fogA = max(1.0 - smoothstep(0.0, 90.0, ed + (fbm(vLL * vec2(40.0, 55.0)) - 0.5) * 120.0), 1.0 - smoothstep(0.25, 0.7, kn));
         col = mix(col, fogCol(vLL) * (0.78 + 0.3 * max(dot(n, normalize(uSun)), 0.0)), fogA);
         float day = dayAt(vLL);
         if (day < 0.999) { float lt = texture2D(uLights, vUv).r * (1.0 - fogA); col = mix(col * vec3(0.13, 0.16, 0.27) + vec3(1.0, 0.72, 0.38) * lt * 1.4, col, day); }
