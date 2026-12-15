@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Artheria world map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#2b2118;--ink2:#6b5a45;--ink3:#998770;--rule:#e2d4b4;--card:#f8f0dc;--paper:#efe3c6;--chip:#eadfc4;--red:#a8322a;--panel:380px;--sky:#e7e1d4}
+:root[data-theme="dark"]{--sky:#e7e1d4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family:"Instrument Sans",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+#stage{position:fixed;left:0;top:0;bottom:0;right:var(--panel);overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#view.dragging{cursor:grabbing}#view.placing{cursor:crosshair}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font:500 11px/1 "Instrument Sans",sans-serif;color:var(--ink);text-shadow:0 0 3px #f8f0dc,0 0 3px #f8f0dc,0 0 2px #f8f0dc;will-change:transform}
+.lbl::before{content:"";display:inline-block;width:4px;height:4px;margin-right:4px;border-radius:50%;background:var(--ink);vertical-align:1px;box-shadow:0 0 0 1px #f8f0dc}
+.lbl.cap{font:italic 400 15px/1 "Instrument Serif",serif}
+.lbl.cap::before{width:6px;height:6px;border-radius:1px;background:var(--red);transform:rotate(45deg)}
+.lbl.mk{font-size:13px;text-shadow:none}.lbl.mk::before{display:none}
+.pin{position:absolute;left:0;top:0;pointer-events:auto;appearance:none;border:0;padding:0 0 10px;background:none;cursor:pointer;will-change:transform}
+.pin span{display:flex;align-items:baseline;gap:6px;padding:3px 8px 4px;border-radius:7px;background:#fffaf0;box-shadow:0 0 0 1px rgba(43,33,24,.18),0 3px 8px -3px rgba(0,0,0,.35);white-space:nowrap}
+.pin em{font:italic 400 15px/1.1 "Instrument Serif",serif}
+.pin small{font:500 10.5px "IBM Plex Mono",monospace;color:var(--ink2)}
+.pin::after{content:"";position:absolute;left:50%;bottom:5px;width:8px;height:8px;margin-left:-4px;background:#fffaf0;transform:rotate(45deg);box-shadow:1px 1px 0 0 rgba(43,33,24,.18)}
+.pin.hot span,.pin:hover span{background:var(--ink);color:#fff}.pin.hot small,.pin:hover small{color:#d9c9a8}.pin.hot::after,.pin:hover::after{background:var(--ink)}
+#tip{position:absolute;left:0;top:0;z-index:5;pointer-events:none;max-width:340px;padding:8px 11px 9px;border-radius:10px;background:rgba(255,250,238,.97);color:#4b4133;font:400 12.5px/1.42 "Instrument Sans",sans-serif;box-shadow:0 0 0 1px rgba(43,33,24,.12),0 6px 16px -6px rgba(0,0,0,.4);opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}#tip b{color:#7a2a20;font-weight:600}#tip i{color:var(--ink2)}
+#title-hud{position:absolute;left:16px;top:14px;pointer-events:none;transition:color .4s}
+#title-hud b{font:italic 400 34px/1 "Instrument Serif",serif}
+#title-hud span{display:block;margin-top:3px;font:500 12px "Instrument Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+#stage.night #title-hud{color:#efe3c6}
+#viewbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px;border-radius:999px;background:rgba(248,240,220,.94);box-shadow:0 6px 18px -8px rgba(0,0,0,.45)}
+#viewbar button{appearance:none;border:0;min-width:38px;height:36px;padding:0 14px;border-radius:999px;background:none;font:600 13.5px/1 "Instrument Sans",sans-serif;cursor:pointer}
+#viewbar button.on{background:var(--ink);color:#fff}
+#viewbar button.z{font-size:19px;padding:0 10px}
+#needle{display:inline-block;font:700 13px/1 "Instrument Sans",sans-serif;color:var(--red);transition:transform .1s}
+#b-north{position:relative}
+#b-north::after{content:"";position:absolute;left:50%;top:5px;margin-left:-3px;border:3px solid transparent;border-bottom:6px solid var(--red);transform-origin:50% 13px;transform:rotate(var(--hd,0deg));opacity:0}
+#viewbar button[aria-pressed="true"]{background:var(--ink);color:#fff}
+@media (max-width:520px){#viewbar{gap:2px;padding:4px}#viewbar button{padding:0 9px;min-width:32px}#viewbar .z{padding:0 7px}}
+#viewbar .sep{width:1px;height:22px;background:var(--rule)}
+#hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:12.5px "Instrument Sans",sans-serif;color:var(--ink2);pointer-events:none;transition:opacity .6s}
+#stage.night #hint{color:#cdbd9c}
+#loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--sky);font:italic 400 24px "Instrument Serif",serif;color:var(--ink2);transition:opacity .4s}
+#loading.done{opacity:0;pointer-events:none}
+
+#card{position:absolute;left:16px;top:84px;z-index:4;width:300px;max-width:calc(100% - 32px);padding:13px 14px 12px;border-radius:12px;background:rgba(255,250,238,.97);box-shadow:0 0 0 1px rgba(43,33,24,.12),0 10px 26px -10px rgba(0,0,0,.45)}
+#card[hidden]{display:none}
+#card h3{margin:0 24px 2px 0;font:italic 400 27px/1.1 "Instrument Serif",serif}
+#card .sub{font-size:12.5px;color:var(--ink2)}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:9px 0 0;font-size:12.5px}
+#card dt{color:var(--ink3)}#card dd{margin:0}
+#card .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}
+#card .tags span{padding:2px 7px 3px;border-radius:999px;background:var(--chip);font-size:11.5px;color:var(--ink2)}
+#card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+#card a.pill{text-decoration:none}
+#card .x{position:absolute;right:8px;top:8px;appearance:none;border:0;background:none;font-size:18px;color:var(--ink3);cursor:pointer;border-radius:6px;width:26px;height:26px}
+#card .note2{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--ink2);font-style:italic}
+.pin.mini small{display:none}.pin.mini em{font-size:12.5px}.pin.mini span{padding:2px 6px 3px}
+#backlog a{color:var(--red)}
+@media (max-width:820px){#card{top:auto;bottom:128px;left:12px;width:auto;right:12px}}
+#rose{position:absolute;right:18px;top:16px;width:104px;height:104px;cursor:grab;touch-action:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+#rose.dragging{cursor:grabbing}
+#rose svg{width:100%;height:100%;overflow:visible}
+#rose .ring{fill:rgba(255,250,238,.88);stroke:rgba(43,33,24,.45);stroke-width:1}
+#rose .tick{stroke:rgba(43,33,24,.55);stroke-width:1}
+#rose .pt{stroke:rgba(43,33,24,.7);stroke-width:.7;stroke-linejoin:round}
+#rose text{font:600 11px "Instrument Sans",sans-serif;fill:#2b2118;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:rgba(255,250,238,.9);stroke-width:3px}
+#rose text.n{fill:#a8322a;font-size:13px}
+.seg.two{grid-template-columns:1fr 1fr}
+.vbtns{display:flex;align-items:center;gap:5px;margin-top:8px}
+.vbtns button{appearance:none;border:0;min-width:36px;height:32px;padding:0 10px;border-radius:9px;background:var(--chip);font:600 14px/1 "Instrument Sans",sans-serif;cursor:pointer}
+.vbtns button:hover{background:var(--ink);color:#fff}
+.vbtns button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.vbtns .gap{flex:1}
+.zoomlvl{font:500 11.5px "IBM Plex Mono",monospace;color:var(--ink3)}
+#town{position:fixed;inset:0;z-index:30;display:flex;background:#ece3cc}
+#town[hidden]{display:none}
+#tmain{position:relative;flex:1;min-width:0}
+#tsvg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;background:#ece3cc}
+#tsvg .tdist text{font-family:"Instrument Serif",serif;font-style:italic;letter-spacing:.14em;text-transform:uppercase;text-anchor:middle;fill:rgba(75,52,32,.62);stroke:rgba(244,236,216,.85);stroke-width:2.2px;paint-order:stroke;pointer-events:none}#tsvg .tb path{cursor:pointer}#tsvg .tb path:hover{fill:#f7e6b8}#tsvg .tb path.sp{stroke-width:1}
+#tsvg .ticons text{font-size:7px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#tsvg .tpins text{font:italic 400 9px "Instrument Serif",serif;text-anchor:middle;fill:#2b2118;paint-order:stroke;stroke:#fff6e0;stroke-width:2.5px;pointer-events:none}
+#tsvg .tnorth text{font:600 11px "Instrument Sans",sans-serif;text-anchor:middle;fill:#2b2118}
+#tsvg .tsel{pointer-events:none}
+.tbar{position:absolute;left:14px;top:14px;display:flex;gap:6px}
+.tbar .pill{box-shadow:0 3px 10px -4px rgba(0,0,0,.4);background:#fffaf0}
+.thint{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:12.5px;color:var(--ink2);pointer-events:none}
+#tside{width:340px;flex:none;overflow:auto;padding:16px;background:var(--paper);border-left:1px solid var(--rule);display:flex;flex-direction:column;gap:6px}
+#tside h3{margin:0;font:italic 400 30px/1.1 "Instrument Serif",serif}
+#tside .sub{font-size:12.5px;color:var(--ink2)}
+#tside .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#tside a.pill{text-decoration:none}
+.tselbox{margin-top:8px;padding:11px 12px;border-radius:11px;background:var(--card);box-shadow:inset 0 0 0 1px var(--rule);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.tbname{font:italic 400 21px/1.15 "Instrument Serif",serif}
+.tin{width:100%;border:0;border-radius:7px;padding:5px 7px;background:#fff;font:italic 400 17px "Instrument Serif",serif;color:var(--ink)}
+.tnote{width:100%;min-height:80px;border:0;border-radius:7px;padding:7px;background:#fff;font:400 13px/1.4 "Instrument Sans",sans-serif;color:var(--ink);resize:vertical}
+.tsec{margin-top:10px}
+.tlist{display:flex;flex-direction:column;gap:1px}
+.trow{appearance:none;border:0;background:none;text-align:left;padding:5px 7px;border-radius:7px;font:400 13px "Instrument Sans",sans-serif;color:var(--ink);cursor:pointer}
+.trow:hover{background:rgba(120,90,50,.1)}
+#ttip{position:fixed;left:0;top:0;z-index:31;pointer-events:none;padding:5px 9px;border-radius:8px;background:rgba(255,250,238,.97);font:500 12px "Instrument Sans",sans-serif;color:var(--ink);box-shadow:0 0 0 1px rgba(43,33,24,.12),0 4px 12px -4px rgba(0,0,0,.4);opacity:0}
+#ttip.on{opacity:1}
+@media (max-width:820px){#town{flex-direction:column}#tside{width:auto;height:45vh;border-left:0;border-top:1px solid var(--rule)}}
+.rlbl{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;font:italic 400 15px/1 "Instrument Serif",serif;letter-spacing:.22em;text-transform:uppercase;color:rgba(70,45,25,.78);text-shadow:0 0 4px rgba(248,240,220,.95),0 0 2px rgba(248,240,220,.95);will-change:transform}
+#stage.night .rlbl{color:rgba(248,236,210,.85);text-shadow:0 0 4px rgba(20,20,30,.9)}
+#tinner{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;background:#efe6d0}
+#tinner[hidden]{display:none}
+.ibar{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--rule)}
+.ibar b{font:italic 400 24px "Instrument Serif",serif}
+.ibar .gap{flex:1}
+.iseg{display:flex;gap:3px;padding:3px;border-radius:9px;background:var(--chip)}
+.iseg button{appearance:none;border:0;border-radius:6px;padding:5px 10px;background:none;font:500 12.5px "Instrument Sans",sans-serif;color:var(--ink2);cursor:pointer}
+.iseg button.on{background:var(--ink);color:#fff}
+#isvg{flex:1;min-height:0;min-width:0;width:100%;touch-action:none}
+.ibody{flex:1;min-height:0;display:flex}
+#iside{width:270px;flex:none;overflow:auto;padding:12px 14px 20px;border-left:1px solid var(--rule);background:#f6eedb}
+@media (max-width:820px){.ibody{flex-direction:column}#iside{width:auto;height:38%;border-left:0;border-top:1px solid var(--rule)}}
+#iside .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#facsel{max-width:62%;border:1px solid var(--rule);border-radius:8px;padding:4px 6px;background:#fffaf0;font:500 12.5px "Instrument Sans",sans-serif;color:var(--ink)}
+#facbox .fname{margin-top:8px;font:italic 400 22px/1.1 "Instrument Serif",serif}
+.fstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.fstats div{display:flex;flex-direction:column;gap:1px}.fstats span{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}.fstats b{font:500 14px "IBM Plex Mono",monospace}
+.frow{font-size:12.5px;color:var(--ink2);line-height:1.35;margin-top:4px}.frow b{font:italic 400 15px "Instrument Serif",serif;color:var(--ink)}
+#facbox .lg{margin-top:4px}#facbox .lg span{white-space:normal}
+#facbox .tlist{max-height:240px;overflow:auto}
+.lbl.army{font:600 10.5px/1 "IBM Plex Mono",monospace;color:#8a2a20;padding:2px 4px;border-radius:5px;background:rgba(255,248,232,.85);text-shadow:none;box-shadow:0 0 0 1px rgba(138,42,32,.35)}.lbl.army::before{display:none}.lbl.army.navy{color:#24507a;box-shadow:0 0 0 1px rgba(36,80,122,.35)}
+#iside .ipal{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+#iside .ipal button{appearance:none;border:0;border-radius:7px;padding:4px 8px;background:var(--chip);font:500 12px "Instrument Sans",sans-serif;cursor:pointer}
+#iside .ipal button:hover{background:var(--ink);color:#fff}
+#iside .iroomr{margin-top:8px}#iside .iroomr b{display:block;font:italic 400 15px "Instrument Serif",serif}
+#iside textarea{width:100%;min-height:44px;margin-top:3px;padding:5px 7px;border:1px solid var(--rule);border-radius:7px;background:#fffaf0;font:13px/1.35 "Instrument Sans",sans-serif;color:var(--ink);resize:vertical}
+#isvg.editing .ff{cursor:move}#isvg .ff.sel>*{stroke:#a8322a!important;stroke-width:.12!important}
+#isvg .iroom{font:italic 400 0.42px "Instrument Serif",serif;text-anchor:middle;fill:#4a3a2a}
+#isvg .iscale{font:500 0.45px "Instrument Sans",sans-serif;fill:#2b2118}
+#isvg .ipeople text{font:600 0.5px "Instrument Sans",sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.npc{width:100%;padding:7px 9px;border-radius:9px;background:#fff8ea;box-shadow:inset 0 0 0 1px var(--rule)}
+.npct{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
+.npct b{font:italic 400 16px "Instrument Serif",serif;color:var(--ink)}
+.npcl{margin-top:3px;font-size:12.5px;line-height:1.35;color:var(--ink2)}
+.npcl.dm{color:#7a2a20}
+.npce{appearance:none;border:0;margin-left:auto;padding:2px 8px;border-radius:999px;background:var(--chip);font:500 11.5px "Instrument Sans",sans-serif;cursor:pointer}
+.npcedit{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+.tin.small2{font:400 13px "Instrument Sans",sans-serif}
+.hook{display:flex;gap:6px;align-items:flex-start;padding:7px 9px;border-radius:9px;font-size:12.5px;line-height:1.4;color:var(--ink)}
+.hook span{flex:1}.hook.saved{background:#fff8ea;box-shadow:inset 3px 0 0 var(--red)}.hook.done span{text-decoration:line-through;color:var(--ink3)}
+#events{display:flex;flex-direction:column;gap:2px;margin-top:8px;max-height:240px;overflow:auto}
+.evrow{appearance:none;border:0;background:none;text-align:left;padding:6px 8px;border-radius:8px;font:400 12.5px "Instrument Sans",sans-serif;color:var(--ink2);cursor:pointer}
+.evrow b{font-weight:600;color:var(--ink)}.evrow:hover{background:rgba(120,90,50,.08)}
+.evrow.on{background:rgba(176,40,32,.08)}.evrow.focus{box-shadow:inset 3px 0 0 #b02820;background:rgba(176,40,32,.12)}
+.evs{font-size:11.5px;color:var(--ink3);margin-top:1px}
+.lg.lgwide{grid-column:1/-1;align-items:flex-start}.lg.lgwide span{white-space:normal}
+/* ------------------------------------------------ panel */
+#panel{position:fixed;top:0;right:0;bottom:0;width:var(--panel);z-index:6;display:flex;flex-direction:column;background:var(--paper);border-left:1px solid var(--rule)}
+#handle{display:none}
+#scroll{flex:1;min-height:0;overflow:auto;padding:14px 14px 18px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rule);padding:13px 14px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#wtitle{display:block;width:100%;margin:4px 0 2px -6px;padding:2px 6px;border:0;border-radius:8px;background:transparent;font:italic 400 32px/1.15 "Instrument Serif",serif;color:var(--ink)}
+#wtitle:hover,#wtitle:focus{background:#fff;outline:none}
+.small{font-size:12.5px;color:var(--ink2);line-height:1.4;margin:4px 0 0}
+.pill{appearance:none;border:0;border-radius:999px;padding:5px 11px 6px;background:var(--chip);color:var(--ink);font:500 12px/1 "Instrument Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.pill:hover{background:var(--ink);color:#fff}.pill.on{background:var(--red);color:#fff}
+.pill[hidden]{display:none}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px}
+.nums div+div{border-left:1px solid var(--rule);padding-left:12px}
+.nums output{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.nums output span{font-size:12px;font-weight:500;color:var(--ink2);margin-left:2px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:7px;padding:3px;border-radius:10px;background:var(--chip)}
+.seg button{appearance:none;border:0;border-radius:7px;padding:7px 0;background:none;color:var(--ink2);font:500 12.5px/1 "Instrument Sans",sans-serif;cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff}
+.toggles{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.toggles button{appearance:none;border:0;border-radius:999px;padding:5px 10px 6px;background:#f3ead4;color:var(--ink3);font:500 12px/1 "Instrument Sans",sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--rule)}
+.toggles button[aria-pressed="true"]{background:#3a2e22;color:#fff;box-shadow:none}
+.slider{display:grid;grid-template-columns:62px 1fr 38px;align-items:center;gap:8px;margin-top:9px;font-size:12.5px;color:var(--ink2)}
+.slider output{font:500 11.5px "IBM Plex Mono",monospace;text-align:right}
+input[type=range]{width:100%;accent-color:var(--ink)}
+#legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin-top:10px;max-height:190px;overflow:auto}
+.lg{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;color:var(--ink2)}
+.lg i{flex:none;width:13px;height:13px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(60,40,20,.25)}
+.lg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg input{min-width:0;width:100%;border:0;border-radius:5px;padding:1px 4px;background:transparent;font:400 12px "Instrument Sans",sans-serif;color:var(--ink2)}
+.lg input:hover,.lg input:focus{background:#fff;outline:none;color:var(--ink)}
+#legend .note{grid-column:1/-1}
+#locs{display:flex;flex-direction:column;gap:2px;margin-top:8px;max-height:300px;overflow:auto}
+#locs:empty::before{content:"No locations yet.";padding:6px;color:var(--ink3);font-size:13px}
+.loc{display:grid;grid-template-columns:66px 1fr auto 26px 22px;align-items:center;gap:6px;padding:4px 5px;border-radius:9px}
+.loc:hover,.loc.hot{background:rgba(120,90,50,.08)}
+.loc.from{box-shadow:inset 3px 0 0 #3d7a4a}.loc.to{box-shadow:inset 3px 0 0 var(--red)}
+.loc .kind{appearance:none;border:0;border-radius:7px;padding:5px 0 6px;background:var(--red);color:#fff;font:600 11px/1 "Instrument Sans",sans-serif;cursor:pointer}
+.loc .nm{min-width:0;border:0;border-radius:6px;padding:3px 5px;background:transparent;font:italic 400 18px/1.1 "Instrument Serif",serif;color:var(--ink)}
+.loc .nm:hover,.loc .nm:focus{background:#fff;outline:none}
+.loc .hx{font:500 11.5px "IBM Plex Mono",monospace;color:var(--ink3);cursor:pointer;background:none;border:0;padding:0}
+.loc .go,.loc .del{appearance:none;border:0;background:none;color:var(--ink2);font-size:16px;line-height:1;cursor:pointer;border-radius:6px;height:26px}
+.loc .go:hover{background:rgba(120,90,50,.12)}.loc .del:hover{background:rgba(168,50,42,.12);color:var(--red)}
+.loc .del[hidden]{display:none}
+#travel{margin-top:10px;padding-top:9px;border-top:1px solid var(--rule);font-size:12.5px;line-height:1.4;color:var(--ink2)}
+#travel .row{margin-top:7px;justify-content:flex-start}
+.note{margin:6px 0 0;font-size:12px;color:var(--ink3)}
+.fcast{display:grid;gap:1px;margin-top:8px;max-height:220px;overflow:auto}
+.fc{display:grid;grid-template-columns:1.5em 1fr auto;gap:6px;align-items:center;appearance:none;border:0;background:none;padding:3px 4px;border-radius:6px;font-size:12px;text-align:left;cursor:pointer}
+.fc:hover{background:var(--chip)}.fc b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc span:last-child{color:var(--ink2)}
+.note:empty{display:none}
+.suggest{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink2);line-height:1.45}
+
+/* ------------------------------------------------ narrow screens: the panel becomes a bottom sheet */
+@media (max-width:820px){
+  :root{--panel:0px}
+  #stage{right:0}
+  #panel{top:auto;left:0;width:auto;height:58px;border-left:0;border-top:1px solid var(--rule);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px -12px rgba(0,0,0,.35);transition:height .3s ease;padding-bottom:env(safe-area-inset-bottom)}
+  #panel.open{height:min(72vh,640px)}
+  #handle{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;height:56px;padding:0 16px;appearance:none;border:0;background:none;cursor:pointer;text-align:left}
+  #handle b{font:italic 400 22px "Instrument Serif",serif}
+  #handle span{font-size:12.5px;color:var(--ink2)}
+  #handle::after{content:"";width:36px;height:4px;border-radius:2px;background:var(--rule);position:absolute;left:50%;top:6px;margin-left:-18px}
+  #scroll{padding-top:0}
+  #rose{right:12px;top:12px;width:78px;height:78px}
+  #hint{bottom:70px}
+  #hint{display:none}
+  #title-hud b{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div id="loading">Unrolling the map&hellip;</div>
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="World map. Drag to move, scroll or pinch to zoom; zooming out rolls the map into a globe."></canvas>
+  <div id="labels"></div>
+  <div id="title-hud"><b id="hudname">Artheria</b><span>aka Eteria</span></div>
+  <div id="hint">Drag to move. Right-drag or Shift-drag to rotate and tilt. Scroll or pinch to zoom; keep zooming out and the map rolls up into the world.</div>
+  <div id="rose" role="button" tabindex="0" aria-label="Compass. Click for north up, drag to turn the view." title="Click: north up. Drag: turn the view."><svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="rose-g"></g><g id="rose-l"></g></svg></div>
+  <div id="tip"></div>
+  <div id="card" hidden></div>
+</div>
+<div id="town" hidden>
+  <div id="tmain"><svg id="tsvg" role="img" aria-label="Town plan"></svg>
+    <div class="tbar"><button class="pill" id="tfit" type="button">Fit</button><button class="pill on" id="tdistb" type="button" aria-pressed="true" title="District colours, gardens and names">Districts</button><button class="pill" id="tclose" type="button">Back to the world &times;</button></div>
+    <div class="thint">Drag to move, scroll or pinch to zoom. Click a building.</div>
+    <div id="tinner" hidden><div class="ibar"><b id="iname"></b><span class="iseg" id="ifloors"></span><span class="gap"></span><button class="pill" id="iclose" type="button">Back to the town &times;</button></div><div class="ibody"><svg id="isvg" role="img" aria-label="Floor plan"></svg><aside id="iside"></aside></div></div>
+  </div>
+  <aside id="tside"></aside>
+  <div id="ttip"></div>
+</div>
+
+<aside id="panel">
+  <button id="handle" type="button" aria-expanded="false"><b id="hname">Artheria</b><span>Layers, places, travel</span></button>
+  <div id="scroll">
+    <section class="card">
+      <div class="row"><span class="eyebrow">World &middot; aka Eteria</span><button class="pill" id="import" type="button" title="Load a newer Azgaar full JSON export">Import Azgaar map</button></div>
+      <input id="wtitle" value="Artheria" maxlength="40" spellcheck="false" aria-label="World name">
+      <p class="small" id="meta"></p>
+      <p class="small">Click a town for its details and its town map.</p>
+      <div class="nums">
+        <div><span class="eyebrow">One hex</span><output id="s-hex"></output></div>
+        <div><span class="eyebrow">Grid</span><output id="s-grid"></output></div>
+        <div><span class="eyebrow">High point</span><output id="s-top"></output></div>
+      </div>
+      <p class="note" id="worldnote"></p>
+    </section>
+
+    <section class="card">
+      <div class="row"><span class="eyebrow">View</span><span class="zoomlvl" id="zoomlvl"></span></div>
+      <div class="seg two"><button type="button" id="b-flat" class="on">Map</button><button type="button" id="b-globe">Globe</button></div>
+      <div class="vbtns">
+        <button type="button" id="b-ccw" aria-label="Turn the map left" title="Turn the map left (Q)">&#x27F2;</button><button type="button" id="b-north" title="North up (N)">N&#8593;</button><button type="button" id="b-cw" aria-label="Turn the map right" title="Turn the map right (E)">&#x27F3;</button><button type="button" id="b-spin" aria-pressed="false" title="Slow spin">Spin</button>
+        <span class="gap"></span><button type="button" id="b-out" aria-label="Zoom out">&minus;</button><button type="button" id="b-in" aria-label="Zoom in">+</button>
+        <button type="button" id="b-shot" title="Save the current view as a high-resolution image">&#x1F4F7;</button>
+      </div>
+      <label class="slider">Relief <input type="range" id="relief" min="0" max="5" step="0.1" value="1.6"><output id="relief-o">1.6&times;</output></label>
+      <label class="slider">Tilt <input type="range" id="tilt" min="0" max="70" step="1" value="38"><output id="tilt-o">38&deg;</output></label>
+      <label class="slider">Heading <input type="range" id="heading" min="0" max="359" step="1" value="0"><output id="heading-o">0&deg; N</output></label>
+      <div class="row" style="margin-top:9px"><span class="small" style="margin:0">Quality <span id="qlvl" class="zoomlvl"></span></span><div class="iseg" id="qseg"><button type="button" data-q="auto">Auto</button><button type="button" data-q="high">High</button><button type="button" data-q="med">Med</button><button type="button" data-q="low">Low</button></div></div>
+      <div class="toggles" id="looks">
+        <button type="button" data-look="water" aria-pressed="true">Animated water</button><button type="button" data-look="clouds" aria-pressed="true">Clouds</button><button type="button" data-look="weather" aria-pressed="true">Weather</button><button type="button" data-look="night" aria-pressed="false">Day &amp; night</button><button type="button" data-look="regions" aria-pressed="true">Region labels</button><button type="button" data-look="fine" aria-pressed="true" title="Streams in a dense terrain tile with fine relief when you zoom in close">Close-up terrain</button>
+      </div>
+      <label class="slider">Time <input type="range" id="tod" min="0" max="24" step="0.25" value="14"><output id="tod-o">14:00</output></label>
+      <label class="slider">Light <input type="range" id="sun" min="0" max="360" step="1" value="135"><output id="sun-o">NW</output></label>
+    </section>
+
+    <section class="card" id="wxcard">
+      <div class="row"><span class="eyebrow">Weather</span><span class="zoomlvl" id="wdate"></span></div>
+      <label class="slider">Date <input type="range" id="wday" min="0" max="359" step="1" value="150"><output id="wday-o"></output></label>
+      <div class="vbtns"><button type="button" id="wplay" aria-pressed="false" title="Run time forward: a day every 8 seconds">Play</button><button type="button" id="wroll" title="Weather, pace and an encounter check where the view is centred">Roll travel day</button></div>
+      <p class="note" id="wcamp"></p>
+      <div class="row" style="margin-top:6px;justify-content:flex-start;gap:6px;flex-wrap:wrap"><button class="pill" id="wtoday" type="button" title="Back to the campaign date">Today</button><button class="pill on" id="wset" type="button" hidden title="Make the date and time shown the campaign date for everyone">Set as campaign date</button><button class="pill" id="wnext" type="button" hidden title="Advance the campaign one day">Next day &rarr;</button></div>
+      <p class="note" id="wroll-o">Rain, snow, storms, fog and dust follow Azgaar's temperature and rainfall for each cell, by season and hour. Hover the map for local weather.</p>
+      <div class="fcast" id="forecast" aria-label="Weather in the capitals"></div>
+    </section>
+
+    <section class="card">
+      <span class="eyebrow">Map layer</span>
+      <div class="seg" id="modes">
+        <button type="button" data-mode="elevation">Elevation</button><button type="button" data-mode="biomes" class="on">Biomes</button><button type="button" data-mode="states">States</button>
+        <button type="button" data-mode="provinces">Provinces</button><button type="button" data-mode="cultures">Cultures</button><button type="button" data-mode="religions">Religions</button><button type="button" data-mode="diplomacy">Diplomacy</button>
+      </div>
+      <div class="toggles" id="toggles">
+        <button type="button" data-layer="rivers" aria-pressed="true">Rivers</button><button type="button" data-layer="roads" aria-pressed="true">Roads</button><button type="button" data-layer="towns" aria-pressed="true">Towns</button>
+        <button type="button" data-layer="markers" aria-pressed="true">Markers</button><button type="button" data-layer="armies" aria-pressed="false">Armies</button><button type="button" data-layer="trees" aria-pressed="true">Trees</button><button type="button" data-layer="grid" aria-pressed="false">Hex grid</button><button type="button" data-layer="terrace" aria-pressed="false">Terraced</button>
+      </div>
+      <div id="legend" aria-label="Legend"></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><span class="eyebrow">Locations</span><button class="pill" id="addloc" type="button">+ Add</button></div>
+      <div id="locs"></div>
+      <div id="travel"><span id="trip">Use &#8674; on two locations to plan a trip.</span>
+        <div class="row"><button class="pill" id="journey" type="button">Journey</button><button class="pill" id="cleartrip" type="button">Clear</button></div>
+      </div>
+      <div class="row" style="margin-top:8px;justify-content:flex-start"><button class="pill" id="export" type="button" title="Download your locations with everything the map knows about them">Export locations (JSON)</button></div>
+      <p class="note" id="locnote"></p>
+    </section>
+
+    <section class="card" id="history">
+      <div class="row"><span class="eyebrow">History</span><span class="zoomlvl" id="hyear"></span></div>
+      <label class="slider">Year <input type="range" id="year" min="0" max="1" step="1" value="0"><output id="year-o"></output></label>
+      <p class="small">Wars and vassalages from the map. Pick a year or an event to outline who fought: attackers in red, defenders in blue. Azgaar keeps today&rsquo;s borders only, so borders do not change with the year.</p>
+      <div id="events"></div>
+      <div class="row" style="margin-top:6px;justify-content:flex-start"><button class="pill" id="histclear" type="button">Clear</button></div>
+    </section>
+
+    <section class="card" id="factions">
+      <div class="row"><span class="eyebrow">Factions</span><select id="facsel" aria-label="State"></select></div>
+      <div id="facbox"></div>
+    </section>
+
+    <section class="card" id="backlog">
+      <span class="eyebrow">Backlog &amp; ideas</span>
+      <ul class="suggest">
+        <li>Streaming map engine reference: <a href="https://forum.babylonjs.com/t/babylon-js-meets-google-maps-and-mapbox/60923" target="_blank" rel="noopener">Babylon.js meets Google Maps and Mapbox</a>. In so far: the close-up tile with its own heights. Next: a tile pyramid so the globe streams too</li>
+        <li>Fog of war: reveal hexes as the party explores, with a DM view and a player view</li>
+        <li>Secret, DM-only locations and notes (needs private storage, not just hidden UI)</li>
+        <li>Party token and calendar: travel advances the date, and the weather follows</li>
+        <li>Measure and draw: distances, routes and areas of effect on the map</li>
+        <li>Sync with the Artheria lore repo: import names and notes, export locations</li>
+        <li>Print pack: region map, town plan and floor plans as one PDF</li>
+        <li>Battle maps: any room or street at 5 ft squares for a VTT</li>
+      </ul>
+    </section>
+  </div>
+</aside>
+<input type="file" id="azfile" accept=".json,application/json" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+__WORLDJS__
+<script>
+/*@APP@*/
+</script>
+</body>
+</html>
