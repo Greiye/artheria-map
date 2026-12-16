@@ -416,7 +416,7 @@
   let curTown = null, curG = null, tsel = -1;
   const tv = { x: 0, y: 0, w: 1, h: 1 };
   function setVB() { tsvg.setAttribute('viewBox', `${tv.x.toFixed(1)} ${tv.y.toFixed(1)} ${tv.w.toFixed(1)} ${tv.h.toFixed(1)}`); }
-  const TOWNOPT = { districts: true };
+  const TOWNOPT = { districts: true, mode3d: true };
   const roofOf = (c) => /roman|italian|greek|latin|castillian|portug|arab|berber|turk|persian|egypt|hebrew/i.test(c) ? '#e5b896' : /tagalog|hawaii|iroquo|maya|inuit|swahili|yoruba|nahua|polynes|maori|quechua|bantu/i.test(c) ? '#dccb92' : /german|english|norse|scot|celt|slav|finn|dutch|french|nordic|swed|danish|ruthen|gael|welsh/i.test(c) ? '#d8cfbd' : /chinese|japan|korea|thai|viet|khmer|mongol/i.test(c) ? '#cdbfa4' : '#e6d3ab';
   const shade = (hx, f) => '#' + [1, 3, 5].map((i) => clamp(Math.round(parseInt(hx.slice(i, i + 2), 16) * f), 0, 255).toString(16).padStart(2, '0')).join('');
   function drawTown() {
@@ -424,26 +424,26 @@
     const defs = sv('defs', {}, tsvg);
     const pat = sv('pattern', { id: 'fieldp', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, defs);
     sv('rect', { width: 6, height: 6, fill: '#dcd6a8' }, pat); sv('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: '#c7bf88', 'stroke-width': 2.2 }, pat);
-    sv('rect', { x: -G.V, y: -G.V, width: G.V * 2, height: G.V * 2, fill: '#ece3cc' }, tsvg);
-    for (const fl of G.fields) sv('path', { d: pd(fl.poly, true), fill: fl.tone ? 'url(#fieldp)' : '#d7d3a2', stroke: '#bdb487', 'stroke-width': 0.6 }, tsvg);
-    if (G.sea) { sv('path', { d: pd(G.sea, true), fill: '#9fbcc2' }, tsvg); sv('path', { d: pd(G.shore), fill: 'none', stroke: '#6f8f96', 'stroke-width': 1.2 }, tsvg); }
-    for (const p of G.piers) sv('path', { d: pd(p, true), fill: '#b79e78', stroke: '#6b5a45', 'stroke-width': 0.6 }, tsvg);
-    if (G.river) { sv('path', { d: pd(G.river), fill: 'none', stroke: '#6f8f96', 'stroke-width': G.rw + 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, tsvg); sv('path', { d: pd(G.river), fill: 'none', stroke: '#9fbcc2', 'stroke-width': G.rw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, tsvg); }
+    sv('rect', { x: -G.V, y: -G.V, width: G.V * 2, height: G.V * 2, fill: '#ece3cc', 'data-h': 'ground' }, tsvg);
+    for (const fl of G.fields) sv('path', { 'data-h': 'field', d: pd(fl.poly, true), fill: fl.tone ? 'url(#fieldp)' : '#d7d3a2', stroke: '#bdb487', 'stroke-width': 0.6 }, tsvg);
+    if (G.sea) { sv('path', { 'data-h': 'sea', d: pd(G.sea, true), fill: '#9fbcc2' }, tsvg); sv('path', { d: pd(G.shore), fill: 'none', stroke: '#6f8f96', 'stroke-width': 1.2 }, tsvg); }
+    for (const p of G.piers) sv('path', { 'data-h': 'pier', d: pd(p, true), fill: '#b79e78', stroke: '#6b5a45', 'stroke-width': 0.6 }, tsvg);
+    if (G.river) { sv('path', { d: pd(G.river), fill: 'none', stroke: '#6f8f96', 'stroke-width': G.rw + 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, tsvg); sv('path', { 'data-h': 'river', d: pd(G.river), fill: 'none', stroke: '#9fbcc2', 'stroke-width': G.rw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, tsvg); }
     const sg = sv('g', {}, tsvg);
     for (const s of G.streets) sv('path', { d: pd(s.pts), fill: 'none', stroke: '#b9a986', 'stroke-width': s.w + 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, sg);
-    for (const s of G.streets) sv('path', { d: pd(s.pts), fill: 'none', stroke: '#f4ecd8', 'stroke-width': s.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, sg);
+    for (const s of G.streets) sv('path', { 'data-h': s.kind, d: pd(s.pts), fill: 'none', stroke: '#f4ecd8', 'stroke-width': s.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, sg);
     if (G.river) for (const s of G.streets) for (let i = 1; i < s.pts.length; i++) { const m = [(s.pts[i - 1][0] + s.pts[i][0]) / 2, (s.pts[i - 1][1] + s.pts[i][1]) / 2]; let rd = Infinity; for (let k = 1; k < G.river.length; k++) rd = Math.min(rd, segDist(m[0], m[1], G.river[k - 1][0], G.river[k - 1][1], G.river[k][0], G.river[k][1])); if (rd < G.rw / 2 + 1) sv('path', { d: pd([s.pts[i - 1], s.pts[i]]), stroke: '#8a7458', 'stroke-width': s.w + 3, 'stroke-linecap': 'butt' }, sg), sv('path', { d: pd([s.pts[i - 1], s.pts[i]]), stroke: '#d8c7a3', 'stroke-width': s.w, 'stroke-linecap': 'butt' }, sg); }
-    sv('path', { d: pd(G.plaza, true), fill: '#efe4c8', stroke: '#b9a986', 'stroke-width': 1 }, tsvg);
+    sv('path', { 'data-h': 'plaza', d: pd(G.plaza, true), fill: '#efe4c8', stroke: '#b9a986', 'stroke-width': 1 }, tsvg);
     const rr = rng('stalls' + curTown[0]); for (let k = 0; k < Math.round(G.pr / 3); k++) { const a = rr() * 6.28, r = rr() * G.pr * 0.6; sv('rect', { x: (G.c0[0] + Math.cos(a) * r - 1.5).toFixed(1), y: (G.c0[1] + Math.sin(a) * r - 1.5).toFixed(1), width: 3, height: 3, fill: '#d9a35b', stroke: '#6b5a45', 'stroke-width': 0.3 }, tsvg); }
-    if (G.cit) sv('path', { d: pd(G.cit.poly, true), fill: '#e2d6b8', stroke: '#4a3a2a', 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, tsvg);
+    if (G.cit) sv('path', { 'data-h': 'citadel', d: pd(G.cit.poly, true), fill: '#e2d6b8', stroke: '#4a3a2a', 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, tsvg);
     const roof = roofOf(G.cbase), houseCol = { noble: shade(roof, 1.07), slums: shade(roof, 0.86), docks: shade(roof, 0.93), craft: shade(roof, 0.96), outskirts: shade(roof, 0.98) };
     if (TOWNOPT.districts) { const gd = sv('g', {}, tsvg); G.bl.forEach((B) => { if (B.d === 'noble' && (B.kind === 'House' || B.kind === 'Manor')) { const c = [B.x, B.y], P = B.P.map((p) => [c[0] + (p[0] - c[0]) * 1.55, c[1] + (p[1] - c[1]) * 1.55]); sv('path', { d: pd(P, true), fill: '#d2d5a6', stroke: '#b8bb88', 'stroke-width': 0.4 }, gd); } }); }
-    if (G.trees) { const tg = sv('g', {}, tsvg); for (const [x, y, r, k] of G.trees.slice().sort((p, q) => p[1] - q[1])) { if (k) sv('path', { d: `M${x.toFixed(1)} ${(y - r * 1.4).toFixed(1)}L${(x + r * 0.8).toFixed(1)} ${(y + r * 0.6).toFixed(1)}L${(x - r * 0.8).toFixed(1)} ${(y + r * 0.6).toFixed(1)}Z`, fill: '#5d7f45', stroke: '#3e5a2e', 'stroke-width': 0.5 }, tg); else sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: '#7d9a55', stroke: '#4f6a35', 'stroke-width': 0.5 }, tg); } }
+    if (G.trees) { const tg = sv('g', { 'data-h': 'trees' }, tsvg); for (const [x, y, r, k] of G.trees.slice().sort((p, q) => p[1] - q[1])) { if (k) sv('path', { d: `M${x.toFixed(1)} ${(y - r * 1.4).toFixed(1)}L${(x + r * 0.8).toFixed(1)} ${(y + r * 0.6).toFixed(1)}L${(x - r * 0.8).toFixed(1)} ${(y + r * 0.6).toFixed(1)}Z`, fill: '#5d7f45', stroke: '#3e5a2e', 'stroke-width': 0.5 }, tg); else sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: '#7d9a55', stroke: '#4f6a35', 'stroke-width': 0.5 }, tg); } }
     const bg = sv('g', { class: 'tb' }, tsvg);
     G.bl.forEach((B, i) => { const sp = B.kind !== 'House'; sv('path', { d: pd(B.P, true), 'data-i': i, fill: SITE_COL[B.kind] || (TOWNOPT.districts && houseCol[B.d]) || roof, stroke: '#5b4a36', 'stroke-width': sp ? 0.8 : 0.5, class: sp ? 'sp' : '' }, bg); });
-    for (const w of G.wall) sv('path', { d: pd(w), fill: 'none', stroke: '#4a3a2a', 'stroke-width': 4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, tsvg);
-    for (const t of G.towers) sv('circle', { cx: t[0].toFixed(1), cy: t[1].toFixed(1), r: 4.2, fill: '#6b5a45', stroke: '#2b2118', 'stroke-width': 0.8 }, tsvg);
-    for (const g of G.gates) sv('path', { d: pd(rectPts(g[0], g[1], g[2] + Math.PI / 2, 12, 7), true), fill: '#6b5a45', stroke: '#2b2118', 'stroke-width': 0.8 }, tsvg);
+    for (const w of G.wall) sv('path', { 'data-h': 'wall', d: pd(w), fill: 'none', stroke: '#4a3a2a', 'stroke-width': 4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, tsvg);
+    for (const t of G.towers) sv('circle', { 'data-h': 'tower', cx: t[0].toFixed(1), cy: t[1].toFixed(1), r: 4.2, fill: '#6b5a45', stroke: '#2b2118', 'stroke-width': 0.8 }, tsvg);
+    for (const g of G.gates) sv('path', { 'data-h': 'gate', d: pd(rectPts(g[0], g[1], g[2] + Math.PI / 2, 12, 7), true), fill: '#6b5a45', stroke: '#2b2118', 'stroke-width': 0.8 }, tsvg);
     const ig = sv('g', { class: 'ticons' }, tsvg);
     G.bl.forEach((B) => { if (B.kind === 'House' || B.kind === 'Gatehouse') return; const t = sv('text', { x: B.x.toFixed(1), y: B.y.toFixed(1) }, ig); t.textContent = SITE_ICON[B.kind] || '✦'; });
     if (TOWNOPT.districts && G.dist) { const dg = sv('g', { class: 'tdist' }, tsvg), fs = clamp(G.Rt * 0.075, 7, 22); const put = []; for (const q of G.dist) { let y = q.y; for (let k = 0; k < 6 && put.some((p) => Math.abs(p[0] - q.x) < fs * 6 && Math.abs(p[1] - y) < fs * 1.3); k++) y += fs * 1.4; put.push([q.x, y]); const t = sv('text', { x: q.x.toFixed(1), y: y.toFixed(1), 'font-size': fs.toFixed(1) }, dg); t.textContent = q.name; } }
@@ -630,17 +630,17 @@
     // where the people are
     const roomFor = (p, k) => { const want = /keeper|Innkeeper|Lord|Ruler|Mayor|Guildmaster|priest|Smith|Shopkeeper|Alchemist|Healer|Captain|Miller|Merchant|Harbormaster|Fence|warden|Dock/i.test(p.role) ? 0 : /Cook/.test(p.role) ? I.rooms.findIndex((r) => /Kitchen/.test(r.name)) : -1; return I.rooms[want >= 0 ? want : Math.floor(rnd() * I.rooms.length)] || I.rooms[0]; };
     const pg = sv('g', { class: 'ipeople' }, isvg);
-    if (floor === 0 || (floor > 0 && P.length > 2)) P.forEach((p, k) => { const r = roomFor(p, k), x = r.x + 0.8 + rnd() * Math.max(0.2, r.w - 1.6), y = r.y + 0.8 + rnd() * Math.max(0.2, r.h - 1.8); const g = sv('g', { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)})` }, pg); sv('circle', { r: 0.42, fill: k ? '#3d7a6a' : '#a8322a', stroke: '#fff6e0', 'stroke-width': 0.08 }, g); const t = sv('text', { y: 0.02 }, g); t.textContent = p.name[0]; const tt = sv('title', {}, g); tt.textContent = p.name + ' — ' + p.role; });
+    if (floor === 0 || (floor > 0 && P.length > 2)) P.forEach((p, k) => { const r = roomFor(p, k), x = r.x + 0.8 + rnd() * Math.max(0.2, r.w - 1.6), y = r.y + 0.8 + rnd() * Math.max(0.2, r.h - 1.8); const g = sv('g', { 'data-p': k, transform: `translate(${x.toFixed(2)} ${y.toFixed(2)})` }, pg); sv('circle', { r: 0.42, fill: k ? '#3d7a6a' : '#a8322a', stroke: '#fff6e0', 'stroke-width': 0.08 }, g); const t = sv('text', { y: 0.02 }, g); t.textContent = p.name[0]; const tt = sv('title', {}, g); tt.textContent = p.name + ' — ' + p.role; });
     // scale bar: 5 m
     const sb = sv('g', { transform: `translate(0 ${I.H + 0.9})` }, isvg); sv('rect', { width: 5, height: 0.15, fill: '#2b2118' }, sb); const st = sv('text', { x: 5.3, y: 0.15, class: 'iscale' }, sb); st.textContent = '5 m (about 15 ft, 3 squares)';
   }
-  function focusB(i) { const B = curG.bl[i]; if (!B) return; tsel = i; const w = Math.min(tv.w, curG.Rt * 1.2); tv.h = tv.h * w / tv.w; tv.w = w; tv.x = B.x - tv.w / 2; tv.y = B.y - tv.h / 2; setVB(); drawTown(); townSide(); }
+  function focusB(i) { const B = curG.bl[i]; if (!B) return; tsel = i; if (TOWNOPT.mode3d && R3) { cam3.x = B.x; cam3.z = B.y; cam3.dT = Math.min(cam3.dT, curG.Rt * 0.9); R3.dirty = true; requestAnimationFrame(frame3); } const w = Math.min(tv.w, curG.Rt * 1.2); tv.h = tv.h * w / tv.w; tv.w = w; tv.x = B.x - tv.w / 2; tv.y = B.y - tv.h / 2; setVB(); drawTown(); townSide(); }
   function fitTown() { const r = tsvg.getBoundingClientRect(), V = curG.Rt * 1.7, asp = Math.max(0.3, r.width / Math.max(1, r.height)); tv.w = asp >= 1 ? V * 2 * asp : V * 2; tv.h = asp >= 1 ? V * 2 : V * 2 / asp; tv.x = -tv.w / 2; tv.y = -tv.h / 2; setVB(); }
   function openTown(b) {
     curTown = b; curG = genTown(b); tsel = -1; anchorTown();
     for (const S of sitesFor(b[0])) { const B = curG.bl[S.bi]; if (B && Math.hypot(B.x - S.x, B.y - S.y) < 4) continue; let bi = -1, bd = Infinity; curG.bl.forEach((Q, i) => { const d = Math.hypot(Q.x - S.x, Q.y - S.y); if (d < bd) { bd = d; bi = i; } }); S.bi = bi; }
     townEl.hidden = false; card.hidden = true; tipOff();
-    requestAnimationFrame(() => { fitTown(); drawTown(); townSide(); });
+    setTside(false); requestAnimationFrame(() => { fitTown(); drawTown(); townSide(); fit3(); if (R3) R3.key = ''; show3(TOWNOPT.mode3d); });
   }
   $('#tclose').addEventListener('click', () => { townEl.hidden = true; curTown = null; });
   addEventListener('keydown', (e) => { if (e.key !== 'Escape' || townEl.hidden) return; if (!tinner.hidden) { tinner.hidden = true; curInt = null; } else townEl.hidden = true; });
@@ -652,30 +652,14 @@
     tsvg.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(clamp(e.deltaY, -100, 100) * 0.0025), e.clientX, e.clientY); }, { passive: false });
     tsvg.addEventListener('pointerdown', (e) => { tsvg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; });
     tsvg.addEventListener('pointermove', (e) => {
-      if (!pts.has(e.pointerId)) { const t = e.target.closest && e.target.closest('[data-i]'); if (t) { const B = curG.bl[+t.dataset.i], S = sitesFor(curTown[0]).find((s) => s.bi === +t.dataset.i); ttip.textContent = (S ? S.name + ' · ' : '') + (B.name || B.kind) + (B.name ? ' · ' + B.kind : ''); ttip.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 14}px)`; ttip.classList.add('on'); } else ttip.classList.remove('on'); return; }
+      if (!pts.has(e.pointerId)) { if (e.pointerType === 'touch') return; const t = e.target.closest && e.target.closest('[data-i]'), th = !t && e.target.closest && e.target.closest('[data-h]'); if (t) showTTip(townCardB(+t.dataset.i), e.clientX, e.clientY); else if (th) { const w = toW(e.clientX, e.clientY); showTTip(townCardThing(th.dataset.h, w[0], w[1]), e.clientX, e.clientY); } else ttip.classList.remove('on'); return; }
       const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (pts.size === 2) { const [a, c] = [...pts.values()], d = Math.hypot(a[0] - c[0], a[1] - c[1]); if (pinch) zoomAt(pinch / d, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2); pinch = d; moved += 10; return; }
       moved += Math.abs(dx) + Math.abs(dy); const r = tsvg.getBoundingClientRect(); tv.x -= dx / r.width * tv.w; tv.y -= dy / r.height * tv.h; setVB(); ttip.classList.remove('on');
     });
-    const up = (e) => { const was = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (was && moved < 5 && e.type === 'pointerup') { const t = document.elementFromPoint(e.clientX, e.clientY), hit = t && t.closest && t.closest('[data-i]'); tsel = hit ? +hit.dataset.i : -1; drawTown(); townSide(); } if (moved >= 5) drawTown(); };
+    const up = (e) => { const was = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (was && moved < 5 && e.type === 'pointerup') { const t = document.elementFromPoint(e.clientX, e.clientY), hit = t && t.closest && t.closest('[data-i]'); tsel = hit ? +hit.dataset.i : -1; if (tsel >= 0) setTside(true); drawTown(); townSide(); } if (moved >= 5) drawTown(); };
     tsvg.addEventListener('pointerup', up); tsvg.addEventListener('pointercancel', up); tsvg.addEventListener('pointerleave', () => ttip.classList.remove('on'));
-    $('#tfit').addEventListener('click', () => { fitTown(); drawTown(); });
-    $('#tdistb').addEventListener('click', () => { TOWNOPT.districts = !TOWNOPT.districts; $('#tdistb').classList.toggle('on', TOWNOPT.districts); $('#tdistb').setAttribute('aria-pressed', String(TOWNOPT.districts)); drawTown(); });
+    $('#tfit').addEventListener('click', () => { fitTown(); drawTown(); if (TOWNOPT.mode3d) { fit3(); requestAnimationFrame(frame3); } });
+    $('#tdistb').addEventListener('click', () => { TOWNOPT.districts = !TOWNOPT.districts; $('#tdistb').classList.toggle('on', TOWNOPT.districts); $('#tdistb').setAttribute('aria-pressed', String(TOWNOPT.districts)); drawTown(); if (TOWNOPT.mode3d) show3(true); });
     new ResizeObserver(() => { if (curG) { const r = tsvg.getBoundingClientRect(); tv.h = tv.w * r.height / Math.max(1, r.width); setVB(); drawTown(); } }).observe(tsvg);
   }
-
-  // ---- saved game locations inside towns
-  const SITES = new Map();
-  const sitesFor = (burg) => [...SITES.values()].filter((s) => s.burg === burg).sort((p, q) => p.name.localeCompare(q.name));
-  function saveSite(S) {
-    if (!canWrite) return; SITES.set(S.id, S);
-    if (!db) { localSet('artheria-sites', [...SITES.values()]); return; }
-    writeDoc('sites/' + S.id, () => { const c = SITES.get(S.id); return c ? { burg: c.burg, bi: c.bi, x: c.x, y: c.y, name: c.name, kind: c.kind } : null; });
-  }
-  function delSite(S) { SITES.delete(S.id); if (!db) { localSet('artheria-sites', [...SITES.values()]); return; } writeDoc('sites/' + S.id, () => null); }
-  function startSites() {
-    const apply = (list) => { SITES.clear(); for (const v of list) if (v && Number.isInteger(v.burg) && Number.isFinite(+v.x)) { if (v.note) oldNotes.push(['site', v.id, String(v.note).slice(0, 2000)]); SITES.set(v.id, { id: v.id, burg: v.burg, bi: Number.isInteger(v.bi) ? v.bi : -1, x: +v.x, y: +v.y, name: String(v.name || 'Unnamed').slice(0, 60), kind: SITE_KINDS.includes(v.kind) ? v.kind : 'Other', note: '' }); } migrateNotes(); if (curTown && !townEl.hidden) { drawTown(); townSide(); } };
-    if (!db) { apply(localGet('artheria-sites', [])); return; }
-    db.collection('sites').onSnapshot((snap) => apply(snap.docs.filter((d) => d.exists).map((d) => ({ id: d.id, ...d.data() }))), () => {});
-  }
-

@@ -33,6 +33,8 @@
       const fly = () => { flyTo(p.x, p.y); hotWay(L.id); if (innerWidth <= 820) setSheet(false); const c = LOCS.get(L.id); if (c && c.burg != null && burgById.has(c.burg)) showTown(burgById.get(c.burg)); };
       row.querySelector('.hx').addEventListener('click', fly); el.addEventListener('click', (e) => { if (e.detail === 0) fly(); }); el.addEventListener('pointerdown', (e) => grabFromPin(e, fly));
       for (const e of [el, row]) { e.addEventListener('pointerenter', () => hotWay(L.id)); e.addEventListener('pointerleave', () => hotWay(null)); }
+      el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; const c = LOCS.get(L.id); if (!c) return; const sr = stage.getBoundingClientRect(), x = e.clientX - sr.left, y = e.clientY - sr.top; tip.innerHTML = '<b>' + esc(locName(c)) + '</b> <i>' + esc(c.kind || '') + '</i><br>' + infoAt(p.x, p.y) + '<br><i>Click to fly there</i>'; tip.classList.add('on'); tip.style.transform = `translate(${Math.min(x + 16, vw - tip.offsetWidth - 8)}px,${y + 18 + tip.offsetHeight > vh - 8 ? Math.max(8, y - 14 - tip.offsetHeight) : y + 18}px)`; });
+      el.addEventListener('pointerleave', tipOff);
     }
     const name = locName(L), h = hexAt(x, y);
     p.x = x; p.y = y;
