@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
     await p.evaluate(([x,y,k])=>{ __map.flyTo(x,y); __map.setD(k); }, [pos[0],pos[1],k]);
     await p.waitForTimeout(8000); await p.evaluate(()=>__map.updateDetail()); await p.waitForTimeout(4000);
     console.log(name, await p.evaluate(()=>__map.treeInst()));
-    await p.screenshot({ path: name+'.png') });
+    await p.screenshot({ path: name+'.png' });
   }
   await b.close();
 })();

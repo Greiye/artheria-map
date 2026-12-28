@@ -3,7 +3,7 @@
   // Messages, same origin only. Points are Azgaar coordinates, so they survive a rebuild of the map.
   //   in:  { to: 'artheria-map', type: 'show', pins: [{ id, label, at, current, visited, more }], hint: { at, bearing } | null }
   //        { to: 'artheria-map', type: 'fly', at }      { to: 'artheria-map', type: 'pick', on }
-  //   out: { from: 'artheria-map', type: 'ready' | 'failed' | 'open' (id) | 'pick' (at) }
+  //   out: { from: 'artheria-map', type: 'ready' | 'failed' | 'open' (id) | 'pick' (at) | 'escape' }
   const mapUnit = R * (box.y - box.x) / MAPW;                                                  // scene units in one map px
   let gamePicking = false, gameShown = false;
   function gameLook() {
@@ -79,6 +79,7 @@
       else if (m.type === 'fly') { const p = gamePoint(m.at); if (p) flyTo(p[0], p[1]); }
       else if (m.type === 'pick') { gamePicking = !!m.on; canvas.classList.toggle('placing', gamePicking); }
     });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') tellGame({ type: 'escape' }); });   // the game closes the map: it cannot hear keys typed in here
     canvas.addEventListener('webglcontextrestored', () => { dirty = true; });                  // iPhones drop the 3D context in the background
     tellGame({ type: 'ready' });
   }

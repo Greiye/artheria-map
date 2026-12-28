@@ -37,6 +37,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
     await p.evaluate(() => send({ type: 'pick', on: true })); await p.mouse.click(cx, cy); await p.waitForTimeout(200);
     const pk = await p.evaluate(() => got.find((m) => m.type === 'pick'));
     ok(pk && Math.abs(pk.at[0] - 2300) < 150 && Math.abs(pk.at[1] - 640) < 150, name + ': picking a spot returns its point ' + JSON.stringify(pk && pk.at));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    ok(await p.evaluate(() => got.some((m) => m.type === 'escape')), name + ': Escape reaches the game');
     ok(!errs.length, name + ': no page errors ' + errs.join(' | ')); ok(!outside.length, name + ': nothing loaded from other sites ' + outside.join(' '));
     await p.close();
   }
