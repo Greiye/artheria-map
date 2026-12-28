@@ -21,7 +21,7 @@ src/page.html        markup + CSS (placeholders for the scripts)
 src/js/NN-*.js       the app, one file per section, concatenated in order (shared async scope)
 src/world/world.js   World module: Azgaar -> compact model, terrain sampling, projections
 data/world.b64       the built-in world (zlib + base64 of World.fromAzgaar output)
-tools/build.py       -> dist/map.html (the artifact page)
+tools/build.py       -> dist/map.html (the artifact page) and dist/game/ (the player map for the TextTale game)
 tools/convert.js     node tools/convert.js <azgaar-full-export.json> -> data/world.b64
 tests/*.js           Playwright checks (Chromium + SwiftShader)
 ```
@@ -34,6 +34,9 @@ npm run convert -- path/to/azgaar.json && npm run build   # new built-in world
 npm test                   # build + core checks; npm run test:all for the slow visual ones (screenshots in tests/out)
 ```
 The page also imports a newer Azgaar export at runtime (World card → Import), so a rebuild is only needed to change the built-in world.
+
+## In the TextTale game
+`npm run build` also writes `dist/game/` (page + three.js, nothing loaded from other sites). [MLLM-Texttale](https://github.com/Greiye/MLLM-Texttale) keeps a copy in `web/public/map/` and shows it in an iframe as `index.html?game`. That view hides the editor and every generated name, draws land the player has not found as a pale sketch, and shows only the places the game sends. The messages are listed at the top of `src/js/27b-game-view.js`. To update the game after a map change, build here and run `python scripts/update_map.py <this folder>` there.
 
 ## Storage (claude.ai artifact runtime)
 | collection | contents | read | write |

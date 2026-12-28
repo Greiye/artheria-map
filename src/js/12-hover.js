@@ -23,7 +23,7 @@
   const tipOff = () => tip.classList.remove('on');
   let hoverQ = null;
   function hover(e) {
-    if (e.pointerType === 'touch') return;
+    if (GAME || e.pointerType === 'touch') return;
     hoverQ = [e.offsetX, e.offsetY];
     requestAnimationFrame(() => {
       if (!hoverQ) return; const [x, y] = hoverQ; hoverQ = null;
