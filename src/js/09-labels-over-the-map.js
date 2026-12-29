@@ -50,11 +50,13 @@
     }
     const mini = zoom > 0.8;
     for (const p of pinList()) {
+      if (p.turn) p.turn();
       if (p.mini !== mini) { p.el.classList.toggle('mini', mini); p.mini = mini; }
       const ll = T.lonlat(p.x, p.y), front = morphCPU(ll[0], ll[1], hnAt(p.x, p.y), P3);
       let vis = t < 0.6 && (t < 0.5 || front > 0.15);
       if (vis) { P3.project(cam); const sx = (P3.x * 0.5 + 0.5) * vw, sy = (-P3.y * 0.5 + 0.5) * vh; vis = P3.z < 1 && sx > -100 && sy > -40 && sx < vw + 100 && sy < vh + 60; if (vis) p.el.style.transform = `translate(${(sx - p.el.offsetWidth / 2).toFixed(1)}px,${(sy - p.el.offsetHeight).toFixed(1)}px)`; }
       p.el.style.display = vis ? '' : 'none';
     }
+    if (GAME) gameDeclutter();
   }
 

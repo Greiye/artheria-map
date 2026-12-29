@@ -47,7 +47,7 @@
     const was = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) lastPinch = 0;
     if (!ptrs.size) { interacting = 0; canvas.classList.remove('dragging'); detailSoon(); }
     if (pinDown && !ptrs.size) { const f = pinDown; pinDown = null; if (was && dragMoved < 5 && e.type === 'pointerup') f(); return; }
-    if (was && dragMoved < 5 && e.type === 'pointerup') { const r = canvas.getBoundingClientRect(); if (placing) placeAt(e.clientX - r.left, e.clientY - r.top); else selectAt(e.clientX - r.left, e.clientY - r.top); }
+    if (was && dragMoved < 5 && e.type === 'pointerup') { const r = canvas.getBoundingClientRect(); if (placing) placeAt(e.clientX - r.left, e.clientY - r.top); else if (GAME) gameTap(e.clientX - r.left, e.clientY - r.top); else selectAt(e.clientX - r.left, e.clientY - r.top); }
   };
   canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());

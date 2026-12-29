@@ -236,6 +236,15 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   #hint{display:none}
   #title-hud b{font-size:26px}
 }
+/* the player's view inside the TextTale game: only the land, the compass and the places the player knows */
+body.game{--panel:0px}
+body.game :is(#panel,#ptog,#title-hud,#hint,#tip,#card,#town){display:none!important}
+body.game .pin.here span{background:var(--red);color:#fff}body.game .pin.here::after{background:var(--red)}body.game .pin.here small{color:#fff}
+body.game .pin.heard span{background:rgba(255,250,240,.7);border:1px dashed var(--ink3)}body.game .pin.heard em{color:var(--ink2)}
+body.game .pin.here{z-index:2}body.game .pin:not(.dot) span{display:flex}
+body.game .pin.dot{padding:0;width:14px;height:14px}body.game .pin.dot span{width:12px;height:12px;padding:0;margin:1px;border-radius:50%}body.game .pin.dot :is(em,small){display:none}body.game .pin.dot::after{display:none}
+body.game .hintpin{pointer-events:none;padding:0}body.game .hintpin::after{display:none}
+.hintpin svg{display:block;width:26px;height:26px}.hintpin path{fill:#d99a2b;stroke:#fffaf0;stroke-width:1.5}
 </style>
 </head>
 <body class="poff tsoff">

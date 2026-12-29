@@ -29,8 +29,13 @@
     const tx = new THREE.DataTexture(out, W, H, THREE.RedFormat, THREE.UnsignedByteType); tx.magFilter = tx.minFilter = THREE.LinearFilter; tx.needsUpdate = true; return tx;
   })();
 
+  // the game's view: which land the player has found (1 = found). Filled by 27b-game-view.js; the rest is drawn as a pale sketch
+  const FW = GAME ? 512 : 1, FH = GAME ? Math.round(512 * MAPH / MAPW) : 1, foundData = new Uint8Array(FW * FH);
+  const foundTex = new THREE.DataTexture(foundData, FW, FH, THREE.RedFormat, THREE.UnsignedByteType); foundTex.unpackAlignment = 1;
+  foundTex.magFilter = foundTex.minFilter = THREE.LinearFilter; foundTex.needsUpdate = true;
+
   // the map picture: a whole-map base, plus a sharper window wherever you are zoomed in
-  const BW = Math.min(4096, maxTex), BH = Math.round(BW * MAPH / MAPW);
+  const BW = Math.min(GAME && Math.min(innerWidth, innerHeight) < 700 ? 2048 : 4096, maxTex), BH = Math.round(BW * MAPH / MAPW);
   const baseCv = document.createElement('canvas'); baseCv.width = BW; baseCv.height = BH;
   const baseTex = new THREE.CanvasTexture(baseCv); baseTex.flipY = false; baseTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const lightCv = document.createElement('canvas'); lightCv.width = 2048; lightCv.height = Math.round(2048 * MAPH / MAPW);
@@ -70,7 +75,7 @@
     uBox: { value: box }, uView: { value: new THREE.Vector2() }, uT: { value: 0 }, uR: { value: R }, uDisp: { value: 18 },
     uH: { value: hTex }, uBase: { value: baseTex }, uDet: { value: detTex }, uDetRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uDetOn: { value: 0 },
     uMode: { value: 1 }, uGrid: { value: 0 }, uTerr: { value: 0 }, uHexR: { value: HR }, uMapPx: { value: new THREE.Vector2(MAPW, MAPH) },
-    uSun: { value: new THREE.Vector3(-0.5, 0.5, 0.7).normalize() }, uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uMicro: { value: 0 }, uTime: { value: 0 }, uWater: { value: 1 }, uClouds: { value: 1 }, uNight: { value: 0 }, uSunLL: { value: new THREE.Vector2() }, uLights: { value: lightTex }, uWx: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uWxOn: { value: 1 }, uHT: { value: hTex }, uTileOn: { value: 0 }, uBg: { value: new THREE.Color() }, uFade: { value: new THREE.Vector2(1, 1) }, uKnown: { value: knownTex },
+    uSun: { value: new THREE.Vector3(-0.5, 0.5, 0.7).normalize() }, uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uMicro: { value: 0 }, uTime: { value: 0 }, uWater: { value: 1 }, uClouds: { value: 1 }, uNight: { value: 0 }, uSunLL: { value: new THREE.Vector2() }, uLights: { value: lightTex }, uWx: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uWxOn: { value: 1 }, uHT: { value: hTex }, uTileOn: { value: 0 }, uBg: { value: new THREE.Color() }, uFade: { value: new THREE.Vector2(1, 1) }, uKnown: { value: knownTex }, uFound: { value: foundTex }, uFoundOn: { value: GAME ? 1 : 0 },
     uElev: { value: Array.from({ length: 12 }, (_, i) => new THREE.Vector3(...elevRGB(i + 1).map((v) => v / 255))) }
   };
   const terrH = `
@@ -104,7 +109,7 @@
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: GLSL_COMMON + terrH + `
-      uniform sampler2D uBase, uDet, uLights, uKnown; uniform vec4 uDetRect; uniform float uDetOn, uMode, uGrid, uHexR;
+      uniform sampler2D uBase, uDet, uLights, uKnown, uFound; uniform float uFoundOn; uniform vec4 uDetRect; uniform float uDetOn, uMode, uGrid, uHexR;
       uniform vec2 uMapPx; uniform vec3 uSun; uniform vec3 uElev[12];
       varying vec2 vUv; varying vec3 vW; varying vec2 vLL; varying float vH;
       float hexEdge(vec2 p){
@@ -170,6 +175,11 @@
           }
         }
         if (uGrid > 0.5) { vec2 pp = vUv * uMapPx; float e = hexEdge(pp); float w = fwidth(pp.x) * 0.9; col = mix(col, col * 0.62, (1.0 - smoothstep(0.0, w + 0.25, e)) * 0.7); }
+        if (uFoundOn > 0.5) {
+          float fd = smoothstep(0.3, 0.6, texture2D(uFound, vUv).r + (fbm(vLL * vec2(190.0, 230.0)) - 0.5) * 0.35);
+          vec3 sketch = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), vec3(0.90, 0.86, 0.76), 0.68);
+          col = mix(sketch, col, fd);
+        }
         // the edge of the known world dissolves into fog
         vec2 px = vUv * uMapPx; float ed = min(min(px.x, uMapPx.x - px.x), min(px.y, uMapPx.y - px.y));
         float kn = texture2D(uKnown, vUv).r + (fbm(vLL * vec2(260.0, 320.0)) - 0.5) * 0.35;
